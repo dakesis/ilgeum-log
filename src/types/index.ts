@@ -1,0 +1,67 @@
+export type BadgeType = '1st' | 'early' | 'reader';
+export type ReadStatus = '읽음' | '읽는 중' | '읽고 싶음';
+export type LogType = 'short' | 'long';
+export type Genre = '전체' | '소설' | '에세이' | '시' | '인문' | '자기계발' | '과학' | '경제경영' | '만화' | '어린이';
+
+export interface Book {
+  id: string;
+  isbn: string;
+  title: string;
+  author: string;
+  publisher: string;
+  publishedAt: string;
+  coverUrl: string;
+  genre: string;
+  postCount: number;
+  avgRating: number;
+  readerCount: number;
+  logCount: number;
+  talkCount: number;
+}
+
+export interface Badge {
+  type: BadgeType;
+  bookId: string;
+  bookTitle: string;
+  bookCover: string;
+  earnedAt: string;
+}
+
+export interface User {
+  id: string;
+  nickname: string;
+  avatarUrl: string;
+  bio: string;
+  totalBooks: number;
+  badges: Badge[];
+}
+
+export interface Comment {
+  id: string;
+  postId: string | null;
+  bookId: string;
+  author: User;
+  content: string;
+  readStatus: ReadStatus;
+  isSpoiler: boolean;
+  likes: number;
+  createdAt: string;
+  replies?: Comment[];
+}
+
+export interface Post {
+  id: string;
+  author: User;
+  book: Book;
+  rating: number;
+  logType: LogType;
+  summary: string;
+  content: string;
+  tags: string[];
+  badge?: BadgeType;
+  readStatus: ReadStatus;
+  isSpoiler: boolean;
+  likes: number;
+  commentCount: number;
+  createdAt: string;
+}
