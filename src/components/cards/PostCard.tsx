@@ -84,7 +84,7 @@ export default function PostCard({ post }: PostCardProps) {
               {post.commentCount}
             </span>
             {post.tags.slice(0, 2).map((tag) => (
-              <span key={tag} className="text-[10px] text-indigo-400 ml-auto first-of-type:ml-auto">
+              <span key={tag} className="text-[10px] text-gray-500 ml-auto first-of-type:ml-auto">
                 #{tag}
               </span>
             ))}

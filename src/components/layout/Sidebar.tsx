@@ -12,7 +12,7 @@ export default function Sidebar() {
       {/* Trending Tags */}
       <div className="bg-white border border-gray-200 rounded-xl p-4">
         <h3 className="flex items-center gap-1.5 text-sm font-bold text-gray-800 mb-3">
-          <Hash className="w-4 h-4 text-indigo-500" />
+          <Hash className="w-4 h-4 text-gray-400" />
           이번 주 인기 태그
         </h3>
         <div className="flex flex-wrap gap-1.5">
@@ -20,7 +20,7 @@ export default function Sidebar() {
             <Link
               key={tag}
               href={`/search?tag=${tag}`}
-              className="text-xs px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-full hover:bg-indigo-100 transition-colors font-medium"
+              className="text-xs px-2.5 py-1 bg-gray-100 text-gray-700 rounded-full hover:bg-gray-200 transition-colors font-medium"
             >
               #{tag}
             </Link>
@@ -31,7 +31,7 @@ export default function Sidebar() {
       {/* Trending Books */}
       <div className="bg-white border border-gray-200 rounded-xl p-4">
         <h3 className="flex items-center gap-1.5 text-sm font-bold text-gray-800 mb-3">
-          <TrendingUp className="w-4 h-4 text-indigo-500" />
+          <TrendingUp className="w-4 h-4 text-gray-400" />
           지금 화제의 책
         </h3>
         <ul className="space-y-3">
@@ -48,7 +48,7 @@ export default function Sidebar() {
                   className="w-8 h-11 object-cover rounded shadow-sm shrink-0"
                 />
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-gray-800 group-hover:text-indigo-600 truncate transition-colors">
+                  <p className="text-xs font-semibold text-gray-800 group-hover:text-gray-900 truncate transition-colors">
                     {book.title}
                   </p>
                   <p className="text-[11px] text-gray-400 truncate">{book.author}</p>

@@ -1,25 +1,44 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8f9fc;
+  --background: #fafaf7;
   --foreground: #111827;
+  --font-serif: 'Noto Serif KR', Georgia, 'Batang', serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', '맑은 고딕', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 감각적인 제목/인용구용 세리프 폰트 */
+.font-serif-kr {
+  font-family: var(--font-serif);
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
+  background: #e5e7eb;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
   background: #d1d5db;
-  border-radius: 3px;
+}
+
+/* 스크롤바 숨김 유틸 */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 .card-1st {

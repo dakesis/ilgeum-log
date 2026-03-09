@@ -1,233 +1,385 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { BookOpen, Award, Star, Calendar } from 'lucide-react';
-import { currentUser, mockPosts, myLogDates } from '@/lib/mock-data';
+import { Lock, Globe, Award, BookOpen, Search, X } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
+import type { ReadStatus } from '@/types';
 
-const LOG_FILTER_TABS = ['전체', '짧은 로그', '긴 로그', '두 번 읽음'] as const;
+interface AuthUser { id: string; nickname: string; avatarUrl: string; }
 
-// ─── Calendar ─────────────────────────────────────────────────────────────────
-function ReadingCalendar() {
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const year = 2026;
-  const month = 3; // March
-  const firstDay = new Date(year, month - 1, 1).getDay(); // 0=Sun
-  const daysInMonth = new Date(year, month, 0).getDate();
-
-  const hasLog = (day: number) => {
-    const key = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    return !!myLogDates[key];
+interface ShelfItem {
+  id: string;
+  isbn: string;
+  read_status: ReadStatus;
+  memo: string | null;
+  books: {
+    isbn: string;
+    title: string;
+    author: string;
+    publisher: string | null;
+    cover_url: string | null;
+    published_at: string | null;
   };
+}
 
-  const dateKey = (day: number) =>
-    `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+const STATUS_TABS: Array<{ label: string; value: ReadStatus | '전체'; emoji: string }> = [
+  { label: '전체', value: '전체', emoji: '📚' },
+  { label: '읽는 중', value: '읽는 중', emoji: '🔖' },
+  { label: '다 읽음', value: '다 읽음', emoji: '📖' },
+  { label: '여러번 읽음', value: '여러번 읽음', emoji: '♾️' },
+];
 
-  const selectedPosts = selectedDate ? (myLogDates[selectedDate] ?? []) : [];
+const STATUS_BADGE: Record<ReadStatus, { emoji: string; color: string }> = {
+  '읽는 중':    { emoji: '🔖', color: 'bg-blue-500' },
+  '다 읽음':   { emoji: '📖', color: 'bg-green-500' },
+  '여러번 읽음': { emoji: '♾️', color: 'bg-purple-500' },
+};
+
+function BookTile({ item, isSelected, onClick }: {
+  item: ShelfItem;
+  isSelected: boolean;
+  onClick: () => void;
+}) {
+  const badge = STATUS_BADGE[item.read_status];
+  const coverUrl = item.books.cover_url ?? `https://picsum.photos/seed/${item.isbn}/200/280`;
 
   return (
-    <div className="bg-white border border-gray-200 rounded-2xl p-4 mb-4">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-gray-800 mb-3">
-        <Calendar className="w-4 h-4 text-indigo-500" />
-        2026년 3월 독서 캘린더
-      </h3>
-
-      {/* Day headers */}
-      <div className="grid grid-cols-7 mb-1">
-        {['일', '월', '화', '수', '목', '금', '토'].map((d) => (
-          <div key={d} className="text-center text-[10px] font-medium text-gray-400 py-1">{d}</div>
-        ))}
-      </div>
-
-      {/* Calendar grid */}
-      <div className="grid grid-cols-7 gap-0.5">
-        {Array.from({ length: firstDay }).map((_, i) => <div key={`e-${i}`} />)}
-        {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
-          const key = dateKey(day);
-          const logged = hasLog(day);
-          const isSelected = selectedDate === key;
-          return (
-            <button
-              key={day}
-              onClick={() => setSelectedDate(isSelected ? null : key)}
-              className={`aspect-square rounded-lg text-xs font-medium flex items-center justify-center transition-all ${
-                isSelected
-                  ? 'bg-indigo-600 text-white'
-                  : logged
-                  ? 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'
-                  : 'text-gray-400 hover:bg-gray-50'
-              }`}
-            >
-              {day}
-              {logged && !isSelected && (
-                <span className="absolute w-1 h-1 bg-indigo-500 rounded-full bottom-0.5" style={{ position: 'relative', display: 'block', width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#6366f1', marginTop: '1px' }} />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Selected date posts */}
-      {selectedDate && selectedPosts.length > 0 && (
-        <div className="mt-3 pt-3 border-t border-gray-100">
-          <p className="text-xs text-gray-500 mb-2">{selectedDate} 작성한 로그</p>
-          {selectedPosts.map((postId) => {
-            const post = mockPosts.find((p) => p.id === postId);
-            if (!post) return null;
-            return (
-              <Link key={postId} href={`/book/${post.book.isbn}`} className="flex items-center gap-2 py-1.5 group">
-                <img src={post.book.coverUrl} alt="" className="w-7 h-10 object-cover rounded shadow-sm" />
-                <div>
-                  <p className="text-xs font-semibold text-gray-800 group-hover:text-indigo-600">{post.book.title}</p>
-                  <p className="text-[11px] text-gray-400 line-clamp-1">{post.summary}</p>
-                </div>
-              </Link>
-            );
-          })}
+    <button onClick={onClick} className="group relative flex flex-col items-center gap-1.5">
+      <div
+        className={`relative rounded-xl overflow-hidden shadow-md transition-all duration-200
+          group-hover:-translate-y-1 group-hover:shadow-lg
+          ${isSelected ? '-translate-y-1 shadow-lg' : ''}
+        `}
+        style={{ outline: isSelected ? '3px solid #111827' : undefined, outlineOffset: '2px' }}
+      >
+        <img src={coverUrl} alt={item.books.title} className="w-full aspect-[2/3] object-cover" style={{ width: '100%' }} />
+        <div className={`absolute bottom-1 right-1 w-5 h-5 rounded-full ${badge.color} flex items-center justify-center text-[10px] shadow`}>
+          {badge.emoji}
         </div>
-      )}
+      </div>
+      <p className="text-[10px] text-gray-600 text-center leading-tight line-clamp-1 w-full px-0.5">
+        {item.books.title}
+      </p>
+    </button>
+  );
+}
+
+function BookDetailPanel({ item, onClose, onUpdate }: {
+  item: ShelfItem;
+  onClose: () => void;
+  onUpdate: (isbn: string, readStatus: ReadStatus, memo: string) => void;
+}) {
+  const [readStatus, setReadStatus] = useState<ReadStatus>(item.read_status);
+  const [memo, setMemo] = useState(item.memo ?? '');
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await fetch('/api/shelf', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isbn: item.isbn, readStatus, memo }),
+      });
+      onUpdate(item.isbn, readStatus, memo);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const coverUrl = item.books.cover_url ?? `https://picsum.photos/seed/${item.isbn}/200/280`;
+
+  return (
+    <div className="mt-4 bg-white border border-gray-200 rounded-2xl p-5 shadow-sm animate-in fade-in slide-in-from-top-2 duration-200">
+      <div className="flex gap-5 items-start">
+        <img src={coverUrl} alt={item.books.title} className="w-20 h-28 object-cover rounded-xl shadow-md shrink-0" />
+
+        <div className="flex-1 min-w-0">
+          <h3 className="text-base font-bold text-gray-900 leading-tight mb-0.5">{item.books.title}</h3>
+          <p className="text-sm text-gray-400 mb-3">{item.books.author} · {item.books.publisher}</p>
+
+          <div className="flex gap-1.5 mb-3 flex-wrap">
+            {(['읽는 중', '다 읽음', '여러번 읽음'] as ReadStatus[]).map((s) => (
+              <button
+                key={s}
+                onClick={() => setReadStatus(s)}
+                className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-colors ${
+                  readStatus === s
+                    ? 'bg-gray-900 border-gray-900 text-white'
+                    : 'border-gray-200 text-gray-500 hover:border-gray-400 hover:text-gray-900'
+                }`}
+              >
+                {STATUS_BADGE[s].emoji} {s}
+              </button>
+            ))}
+          </div>
+
+          <textarea
+            value={memo}
+            onChange={(e) => setMemo(e.target.value)}
+            placeholder="나만의 메모를 남겨보세요 (비공개)"
+            rows={2}
+            className="w-full text-xs border border-gray-200 rounded-xl px-3 py-2 resize-none focus:outline-none focus:border-gray-400 text-gray-700 placeholder:text-gray-400 bg-gray-50"
+          />
+        </div>
+
+        <div className="flex flex-col gap-2 shrink-0">
+          <Link
+            href={`/book/${item.isbn}`}
+            className="flex items-center gap-1.5 px-4 py-2 bg-gray-900 text-white text-xs font-bold rounded-xl hover:bg-gray-800 transition-colors whitespace-nowrap"
+          >
+            광장으로 가기 →
+          </Link>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="px-4 py-2 border border-gray-900 text-gray-900 text-xs rounded-xl hover:bg-gray-50 transition-colors font-medium"
+          >
+            {saving ? '저장 중...' : '저장'}
+          </button>
+          <button
+            onClick={onClose}
+            className="px-4 py-2 border border-gray-200 text-gray-400 text-xs rounded-xl hover:bg-gray-50 transition-colors"
+          >
+            닫기
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
 
-// ─── My Page ─────────────────────────────────────────────────────────────────
+type SortKey = 'recent' | 'title';
+
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp(`${name}=([^;]+)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 export default function MyLogPage() {
-  const [logFilter, setLogFilter] = useState<string>('전체');
-  const myPosts = mockPosts.filter((p) => p.author.id === currentUser.id);
+  const [statusFilter, setStatusFilter] = useState<ReadStatus | '전체'>('전체');
+  const [isPublic, setIsPublic] = useState(true);
+  const [selectedIsbn, setSelectedIsbn] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [sortKey, setSortKey] = useState<SortKey>('recent');
+  const [shelf, setShelf] = useState<ShelfItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<AuthUser | null>(null);
 
-  const filteredPosts = myPosts.filter((p) => {
-    if (logFilter === '짧은 로그') return p.logType === 'short';
-    if (logFilter === '긴 로그') return p.logType === 'long';
-    return true;
-  });
+  useEffect(() => {
+    const raw = readCookie('kakao_user');
+    if (raw) {
+      try { setUser(JSON.parse(raw)); } catch {}
+    }
+  }, []);
 
-  const totalLikes = myPosts.reduce((acc, p) => acc + p.likes, 0);
-  const first1st = currentUser.badges.filter((b) => b.type === '1st').length;
+  const fetchShelf = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/shelf');
+      if (res.ok) {
+        const data = await res.json();
+        setShelf(data.shelf ?? []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchShelf(); }, [fetchShelf]);
+
+  const handleUpdate = (isbn: string, readStatus: ReadStatus, memo: string) => {
+    setShelf(prev => prev.map(item =>
+      item.isbn === isbn ? { ...item, read_status: readStatus, memo } : item
+    ));
+  };
+
+  const filteredBooks = useMemo(() => {
+    let books = shelf.filter((item) => {
+      const matchStatus = statusFilter === '전체' || item.read_status === statusFilter;
+      const matchSearch = !search
+        || item.books.title.includes(search)
+        || item.books.author.includes(search);
+      return matchStatus && matchSearch;
+    });
+    if (sortKey === 'title') books = [...books].sort((a, b) => a.books.title.localeCompare(b.books.title, 'ko'));
+    return books;
+  }, [shelf, statusFilter, search, sortKey]);
+
+  const selectedItem = selectedIsbn ? filteredBooks.find(item => item.isbn === selectedIsbn) : null;
+
+  const totalRead = shelf.filter(item => item.read_status === '다 읽음' || item.read_status === '여러번 읽음').length;
+  const reading = shelf.filter(item => item.read_status === '읽는 중').length;
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-6">
-      {/* Profile header + stats (full width) */}
-      <div className="flex items-center gap-6 mb-6 bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
-        <div className="relative shrink-0">
-          <img src={currentUser.avatarUrl} alt={currentUser.nickname} className="w-20 h-20 rounded-full bg-gray-100" />
-          {first1st > 0 && <span className="absolute -bottom-1 -right-1 text-xl">👑</span>}
-        </div>
-        <div className="flex-1">
-          <h1 className="text-xl font-bold text-gray-900">{currentUser.nickname}</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{currentUser.bio}</p>
-        </div>
-        <div className="flex items-center gap-6">
-          {[
-            { icon: <BookOpen className="w-4 h-4 text-indigo-500" />, value: myPosts.filter(p => new Date(p.createdAt).getMonth() === 2).length, label: '이달 읽은 책' },
-            { icon: <span className="text-sm">📝</span>, value: myPosts.length, label: '총 로그 수' },
-            { icon: <span className="text-sm">🔖</span>, value: 12, label: '담아둔 책' },
-            { icon: <Award className="w-4 h-4 text-amber-500" />, value: first1st, label: '1st Reader 뱃지' },
-          ].map(({ icon, value, label }) => (
-            <div key={label} className="text-center px-4 border-l border-gray-100 first:border-l-0">
-              <div className="flex justify-center mb-1">{icon}</div>
-              <p className="text-2xl font-bold text-gray-900">{value}</p>
-              <p className="text-xs text-gray-400">{label}</p>
-            </div>
-          ))}
-        </div>
-        <button className="text-xs px-4 py-2 border border-gray-200 rounded-full text-gray-500 hover:bg-gray-50 shrink-0">편집</button>
-      </div>
+    <div className="min-h-screen" style={{ backgroundColor: '#fdfaf5' }}>
+      <div className="max-w-5xl mx-auto px-6 py-8">
 
-      {/* 2단 레이아웃: 왼쪽(캘린더+뱃지) / 오른쪽(로그 목록) */}
-      <div className="grid grid-cols-5 gap-6">
-        {/* 왼쪽 패널 */}
-        <div className="col-span-2 space-y-4">
-          {/* Calendar */}
-          <ReadingCalendar />
+        <h1 className="text-2xl font-bold text-gray-900 mb-5">나의 독서방</h1>
 
-          {/* Badge collection */}
-          <div className="bg-white border border-gray-200 rounded-2xl p-4">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-gray-800 mb-3">
-              <Award className="w-4 h-4 text-amber-500" />
-              내 뱃지 컬렉션
-              <span className="ml-1 text-xs font-normal text-gray-400">{currentUser.badges.length}개</span>
-            </h3>
-            <div className="grid grid-cols-4 gap-2">
-              {currentUser.badges.map((badge) => (
-                <div key={`${badge.type}-${badge.bookId}`}
-                  className={`rounded-xl p-2 text-center border ${
-                    badge.type === '1st' ? 'bg-amber-50 border-amber-200' :
-                    badge.type === 'early' ? 'bg-slate-50 border-slate-200' : 'bg-gray-50 border-gray-200'
-                  }`}
-                >
-                  <img src={badge.bookCover} alt={badge.bookTitle} className="w-full aspect-[3/4] object-cover rounded-lg shadow mb-1.5" />
-                  <Badge type={badge.type} size="sm" />
-                  <p className="text-[10px] text-gray-400 mt-0.5 truncate">{badge.bookTitle}</p>
-                </div>
-              ))}
-              {Array.from({ length: Math.max(0, 8 - currentUser.badges.length) }).map((_, i) => (
-                <div key={`empty-${i}`} className="rounded-xl border-2 border-dashed border-gray-200 aspect-[3/4] flex flex-col items-center justify-center">
-                  <span className="text-xl opacity-20">📖</span>
-                </div>
-              ))}
-            </div>
+        {/* 광고 배너 */}
+        <div className="mb-5 px-4 py-3 bg-white border border-dashed border-gray-200 rounded-2xl flex items-center justify-between shadow-sm">
+          <div>
+            <span className="text-[9px] text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full font-medium mr-2">광고</span>
+            <span className="text-xs text-gray-400">광고 배너 영역 — 추후 광고가 표시됩니다</span>
           </div>
+          <span className="text-[10px] text-gray-300">광고 문의</span>
         </div>
 
-        {/* 오른쪽 패널: 로그 목록 */}
-        <div className="col-span-3">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-gray-800">내가 로그 남긴 책</h3>
-            <div className="flex gap-1.5">
-              {LOG_FILTER_TABS.map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => setLogFilter(tab)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
-                    logFilter === tab
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-white border border-gray-200 text-gray-500 hover:border-indigo-300'
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            {filteredPosts.map((post) => (
-              <Link key={post.id} href={`/book/${post.book.isbn}`}
-                className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl p-4 hover:shadow-sm transition-shadow group"
-              >
-                <img src={post.book.coverUrl} alt={post.book.title} className="w-12 object-cover rounded-lg shadow-sm shrink-0" style={{ height: '60px' }} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <p className="font-semibold text-sm text-gray-900 group-hover:text-indigo-600 truncate transition-colors">{post.book.title}</p>
-                    {post.badge && <Badge type={post.badge} size="sm" />}
-                  </div>
-                  <div className="flex items-center gap-1 mb-1">
-                    {[1,2,3,4,5].map((s) => (
-                      <span key={s} className={`text-xs ${post.rating >= s ? 'text-amber-400' : 'text-gray-200'}`}>★</span>
-                    ))}
-                  </div>
-                  <p className="text-xs text-gray-500 line-clamp-1">{post.summary}</p>
+        {/* 프로필 헤더 */}
+        <div className="bg-white border border-gray-100 rounded-2xl px-6 py-5 mb-6 shadow-sm">
+          {user ? (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+              <div className="flex items-center gap-3 sm:gap-4">
+                <div className="relative shrink-0">
+                  {user.avatarUrl
+                    ? <img src={user.avatarUrl} alt={user.nickname} className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gray-100 object-cover" />
+                    : <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gray-200 flex items-center justify-center text-xl font-bold text-gray-700">{user.nickname[0]}</div>
+                  }
                 </div>
-                <span className={`text-[10px] shrink-0 px-2 py-0.5 rounded-full font-medium ${
-                  post.logType === 'short' ? 'bg-blue-100 text-blue-600' : 'bg-purple-100 text-purple-600'
-                }`}>
-                  {post.logType === 'short' ? '짧은' : '긴'} 로그
-                </span>
-              </Link>
-            ))}
-
-            {filteredPosts.length === 0 && (
-              <div className="text-center py-16 text-gray-400">
-                <p className="text-3xl mb-2">📚</p>
-                <p className="text-sm">아직 로그가 없어요</p>
-                <Link href="/write" className="inline-block mt-3 px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-full">
-                  첫 로그 남기기
-                </Link>
+                <div className="flex-1">
+                  <h2 className="text-base sm:text-lg font-bold text-gray-900 font-serif-kr">{user.nickname}</h2>
+                  <p className="text-xs sm:text-sm text-gray-400 mt-0.5">내 독서 기록</p>
+                </div>
               </div>
+              <div className="flex items-center gap-0 sm:gap-5 sm:ml-auto">
+                {[
+                  { icon: <BookOpen className="w-4 h-4 text-green-500" />, value: totalRead, label: '완독' },
+                  { icon: <span className="text-sm">🔖</span>, value: reading, label: '읽는 중' },
+                  { icon: <Award className="w-4 h-4 text-amber-500" />, value: 0, label: '1st 뱃지' },
+                ].map(({ icon, value, label }) => (
+                  <div key={label} className="text-center flex-1 sm:flex-none px-3 sm:px-4 border-r sm:border-r-0 sm:border-l border-gray-100 last:border-r-0 first:border-l-0">
+                    <div className="flex justify-center mb-0.5">{icon}</div>
+                    <p className="text-lg sm:text-xl font-bold text-gray-900">{value}</p>
+                    <p className="text-[10px] sm:text-xs text-gray-400">{label}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center">
+                <BookOpen className="w-7 h-7 text-gray-300" />
+              </div>
+              <div>
+                <p className="text-base font-medium text-gray-900">로그인이 필요해요</p>
+                <p className="text-sm text-gray-400 mt-0.5">카카오 로그인 후 내서재를 이용할 수 있어요</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 툴바 */}
+        <div className="flex items-center gap-2 mb-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+            <input
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setSelectedIsbn(null); }}
+              placeholder="내 독서 기록에서 검색..."
+              className="w-full pl-8 pr-8 py-2 bg-white border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-gray-400 transition-all"
+            />
+            {search && (
+              <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700">
+                <X className="w-3.5 h-3.5" />
+              </button>
             )}
           </div>
+          <select
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value as SortKey)}
+            className="shrink-0 text-xs border border-gray-200 rounded-xl px-2.5 py-2 text-gray-600 focus:outline-none bg-white"
+          >
+            <option value="recent">최근 추가순</option>
+            <option value="title">제목순</option>
+          </select>
         </div>
+
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex gap-1.5 flex-wrap">
+            {STATUS_TABS.map(({ label, value, emoji }) => (
+              <button
+                key={value}
+                onClick={() => { setStatusFilter(value); setSelectedIsbn(null); }}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium transition-all border ${
+                  statusFilter === value
+                    ? 'bg-gray-900 border-gray-900 text-white shadow-sm'
+                    : 'bg-white border-gray-200 text-gray-500 hover:border-gray-400'
+                }`}
+              >
+                <span>{emoji}</span>
+                {label}
+                {value !== '전체' && (
+                  <span className={`ml-0.5 font-normal ${statusFilter === value ? 'text-gray-300' : 'text-gray-400'}`}>
+                    {shelf.filter(item => item.read_status === value).length}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={() => setIsPublic(!isPublic)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all shrink-0 ${
+              isPublic ? 'bg-white border-gray-200 text-gray-600' : 'bg-gray-100 border-gray-300 text-gray-500'
+            }`}
+          >
+            {isPublic
+              ? <><Globe className="w-3.5 h-3.5 text-green-500" />공개</>
+              : <><Lock className="w-3.5 h-3.5 text-gray-400" />비공개</>
+            }
+          </button>
+        </div>
+
+        {/* 책장 그리드 */}
+        <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
+          {loading ? (
+            <div className="text-center py-16 text-gray-400">
+              <div className="w-8 h-8 border-2 border-gray-200 border-t-gray-600 rounded-full animate-spin mx-auto mb-3" />
+              <p className="text-sm">독서 기록 불러오는 중...</p>
+            </div>
+          ) : !user ? (
+            <div className="text-center py-16 text-gray-400">
+              <p className="text-4xl mb-3">🔒</p>
+              <p className="text-sm">로그인 후 내서재를 이용할 수 있어요</p>
+            </div>
+          ) : filteredBooks.length === 0 ? (
+            <div className="text-center py-16 text-gray-400">
+              <p className="text-4xl mb-3">📚</p>
+              <p className="text-sm">아직 책이 없어요</p>
+              <p className="text-xs mt-1 text-gray-300">포스팅을 작성하면 자동으로 추가돼요</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-7 gap-2.5 sm:gap-3">
+              {filteredBooks.map((item) => (
+                <BookTile
+                  key={item.isbn}
+                  item={item}
+                  isSelected={selectedIsbn === item.isbn}
+                  onClick={() => setSelectedIsbn(selectedIsbn === item.isbn ? null : item.isbn)}
+                />
+              ))}
+              {Array.from({ length: Math.max(0, (7 - (filteredBooks.length % 7)) % 7) }).map((_, i) => (
+                <div key={`empty-${i}`} className="aspect-[2/3] rounded-xl border-2 border-dashed border-gray-100" />
+              ))}
+            </div>
+          )}
+
+          <p className="text-xs text-gray-300 text-right mt-4">
+            총 {filteredBooks.length}권 읽으면 계속 쌓인다 📚
+          </p>
+        </div>
+
+        {selectedItem && (
+          <BookDetailPanel
+            item={selectedItem}
+            onClose={() => setSelectedIsbn(null)}
+            onUpdate={handleUpdate}
+          />
+        )}
+
       </div>
     </div>
   );

@@ -32,7 +32,7 @@ export default function MyPage() {
             <p className="text-sm text-gray-500 mb-3">{currentUser.bio}</p>
             <div className="flex items-center gap-6 text-sm">
               <div className="flex items-center gap-1.5 text-gray-600">
-                <BookOpen className="w-4 h-4 text-indigo-500" />
+                <BookOpen className="w-4 h-4 text-green-500" />
                 <span className="font-bold">{currentUser.totalBooks}</span>
                 <span className="text-gray-400">권 읽음</span>
               </div>
@@ -60,7 +60,7 @@ export default function MyPage() {
           <button
             key={tab}
             className={`flex-1 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-              i === 0 ? 'bg-indigo-600 text-white' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
+              i === 0 ? 'bg-gray-900 text-white' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
             }`}
           >
             {tab}
@@ -115,7 +115,7 @@ export default function MyPage() {
           <div className="bg-gray-50 rounded-2xl p-12 text-center">
             <p className="text-4xl mb-3">📚</p>
             <p className="text-gray-500 mb-4">아직 작성한 포스팅이 없어요</p>
-            <a href="/write" className="inline-block px-6 py-2.5 bg-indigo-600 text-white text-sm font-bold rounded-full hover:bg-indigo-700 transition-colors">
+            <a href="/write" className="inline-block px-6 py-2.5 bg-gray-900 text-white text-sm font-bold rounded-full hover:bg-gray-800 transition-colors">
               첫 포스팅 남기기
             </a>
           </div>
