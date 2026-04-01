@@ -72,12 +72,17 @@ export async function GET(request: NextRequest) {
   // 4. 쿠키에 저장 후 홈으로 리다이렉트
   const response = NextResponse.redirect(`${origin}/`);
   response.cookies.set('kakao_user', JSON.stringify(kakaoUser), {
-    httpOnly: false,            // 클라이언트 JS에서 읽기 위해 false
-    maxAge: 60 * 60 * 24 * 7,  // 7일
+    httpOnly: false,
+    maxAge: 60 * 60 * 24 * 7,
     path: '/',
     sameSite: 'lax',
-    secure: true,               // HTTPS 전용 — 모바일 Chrome 필수
+    secure: false, // Vercel HTTP에서도 작동하도록
   });
+
+  // 브라우저가 쿠키를 인식하도록 Cache-Control 헤더 추가
+  response.headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+  response.headers.set('Pragma', 'no-cache');
+  response.headers.set('Expires', '0');
 
   return response;
 }
